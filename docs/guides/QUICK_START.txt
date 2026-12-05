@@ -1,0 +1,22 @@
+SAKURA CHART - BẮT ĐẦU NHANH (WINDOWS)
+
+YÊU CẦU
+- Python 3.10 trở lên
+
+CÁCH DỄ NHẤT
+1. Bấm đúp scripts\chay_ung_dung.bat
+2. Đợi ứng dụng mở trong trình duyệt
+3. Nếu cần, vào http://localhost:8501
+
+CÁCH MỞ BẰNG POWERSHELL
+1. Mở PowerShell tại thư mục dự án
+2. python -m venv .venv
+3. .\.venv\Scripts\Activate.ps1
+4. python -m pip install -r requirements.txt
+5. streamlit run app.py
+
+Ứng dụng đọc mọi trang tính nhưng chỉ làm sạch những trang được chọn; trang
+không chọn được giữ nguyên trong file tải xuống. Có thể chọn cột câu hỏi và
+bật các quy tắc sàng lọc đáp án đồng loạt, chuỗi lặp, câu thuận/nghịch.
+Các phép điền và lọc được tính riêng cho từng trang; file giữ tên và thứ tự.
+Hướng dẫn chi tiết: docs\guides\HUONG_DAN.html

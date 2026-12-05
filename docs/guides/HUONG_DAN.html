@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hướng dẫn sử dụng Sakura Chart</title>
+  <style>
+    body { font-family: Arial, sans-serif; line-height: 1.65; color: #243247; max-width: 820px; margin: 32px auto; padding: 0 18px; }
+    h1, h2 { color: #234e70; }
+    code { background: #eef3f8; padding: 2px 5px; border-radius: 4px; }
+    .note { background: #eef8f0; border-left: 4px solid #43845b; padding: 12px 16px; }
+  </style>
+</head>
+<body>
+  <h1>Hướng dẫn sử dụng Sakura Chart</h1>
+  <p>Công cụ giúp thầy/cô xem và làm sạch dữ liệu khảo sát trong file Excel.
+    Dữ liệu được xử lý trong phiên đang mở; file gốc không bị thay đổi.</p>
+
+  <h2>1. Mở ứng dụng</h2>
+  <p>Trên máy Windows, bấm đúp vào <code>scripts\chay_ung_dung.bat</code>. Lần chạy đầu
+    tiên có thể mất vài phút để chuẩn bị thư viện. Khi cửa sổ trình duyệt mở,
+    ứng dụng sẵn sàng tại <code>http://localhost:8501</code>.</p>
+  <p>Nếu muốn mở bằng dòng lệnh: tạo môi trường bằng
+    <code>python -m venv .venv</code>, bật môi trường bằng
+    <code>.\.venv\Scripts\Activate.ps1</code>, cài thư viện bằng
+    <code>python -m pip install -r requirements.txt</code>, rồi chạy
+    <code>streamlit run app.py</code>.</p>
+
+  <h2>2. Tải file và xem tổng quan</h2>
+  <p>Trong tab <strong>Tải lên &amp; tổng quan</strong>, bấm chọn file Excel
+    có đuôi <code>.xlsx</code> hoặc <code>.xls</code>. Ứng dụng đọc tất cả
+    trang tính và cho biết tên, số dòng, số cột, kiểu dữ liệu, 10 dòng đầu
+    và số ô trống ở mỗi cột. Trang tính rỗng vẫn được giữ lại.</p>
+
+  <h2>3. Ghép và đối chiếu nhiều file</h2>
+  <p>Trong phần <strong>Ghép và đối chiếu nhiều file</strong> của tab
+    <strong>Tải lên &amp; tổng quan</strong>, chọn ít nhất hai file Excel.
+    Với mỗi file, chọn trang tính cần ghép và cột mã tương ứng. Cột mã có thể
+    mang tên khác nhau nhưng không được để trống. Nếu mã bị lặp trong cùng
+    file, ứng dụng giữ dòng đầu tiên     cùng theo lựa chọn của bạn. Bạn cũng có thể xem các dòng cùng mã và tự chọn
+    dòng đáng tin hơn; ứng dụng không tự suy đoán độ tin cậy.</p>
+  <ul>
+    <li><strong>Inner:</strong> chỉ giữ mã có trong tất cả file.</li>
+    <li><strong>Left:</strong> giữ toàn bộ mã của file đầu tiên.</li>
+    <li><strong>Outer:</strong> giữ mọi mã xuất hiện trong các file.</li>
+  </ul>
+  <p>Nếu cùng mã có thông tin khác nhau, bảng đối chiếu cho biết mã, tên trường,
+    file nguồn và giá trị tương ứng. Bạn có thể loại các dòng mâu thuẫn hoặc
+    ưu tiên một nguồn chính thống; ô trống của nguồn chính có thể được bổ sung
+    từ nguồn khác. Bảng báo cáo cũng hiển thị số dòng ban đầu, mã trùng đã loại
+    và số dòng sau khi ghép, cùng số dòng nguồn không dùng trong kết quả. Tải
+    kết quả bằng nút <strong>Tải file Excel đã ghép</strong>. Có thể tải thêm
+    file nguồn đối chiếu, trong đó các dòng không xuất hiện trong kết quả được
+    tô đỏ; file nguồn không bị thay đổi.</p>
+
+  <h2>4. Chọn trang tính và sàng lọc phiếu</h2>
+  <p>Trong tab <strong>Làm sạch dữ liệu</strong>, chọn các trang tính muốn làm sạch.
+    Mặc định tất cả trang được chọn; trang không chọn vẫn được giữ nguyên trong file tải về.
+    Với từng trang, tích các cột câu hỏi khảo sát, không chọn mã phiếu hoặc tuổi.</p>
+  <ul>
+    <li><strong>Đáp án đồng loạt:</strong> đánh dấu phiếu nếu có ít nhất hai câu đã trả lời
+      và mọi câu đã trả lời đều cùng một đáp án; câu trống được bỏ qua.</li>
+    <li><strong>Chuỗi lặp:</strong> đánh dấu phiếu nếu toàn bộ câu đã chọn đều có trả lời
+      và một mẫu dài từ hai câu lặp liên tiếp ít nhất ba lần.</li>
+    <li><strong>Câu thuận/nghịch:</strong> tự chọn các cặp câu tương ứng. Trên thang 1–5,
+      nếu một cặp có cùng điểm 4 hoặc 5 thì phiếu được đánh dấu.</li>
+  </ul>
+  <p>Sàng lọc chạy trước khi điền ô trống và lọc IQR. Nếu một phiếu khớp nhiều quy tắc,
+    chỉ xóa một lần; số lượt theo nguyên nhân có thể chồng lặp. Các quy tắc mặc định
+    tắt; hãy bật những quy tắc cần dùng.</p>
+
+  <h2>5. Làm sạch dữ liệu</h2>
+  <p>Trong tab <strong>Làm sạch dữ liệu</strong>, chọn một cách xử lý ô trống:</p>
+  <ul>
+    <li><strong>Mean:</strong> điền số trung bình của cột; chỉ dùng cho cột số.</li>
+    <li><strong>Median:</strong> điền số ở giữa khi xếp các số từ nhỏ đến lớn;
+      chỉ dùng cho cột số.</li>
+    <li><strong>Mode:</strong> điền giá trị xuất hiện nhiều nhất; dùng được cho
+      cả cột chữ và cột số.</li>
+    <li><strong>Xóa dòng:</strong> bỏ các dòng có ít nhất một ô trống.</li>
+  </ul>
+  <p>Cùng lựa chọn áp dụng cho các trang đã chọn, nhưng mỗi trang được xử lý riêng.
+    Cột chữ sẽ được giữ nguyên nếu chọn Mean hoặc Median; ứng dụng sẽ nêu tên
+    trang và cột bị bỏ qua. Cột trống hoàn toàn cũng được báo để thầy/cô dễ nhận biết.</p>
+
+  <h2>6. Lọc giá trị bất thường và tải kết quả</h2>
+  <p>Có thể tích <strong>Loại giá trị bất thường (IQR)</strong> và chọn hệ số
+    <code>k</code> từ 0.5 đến 5 (mặc định 1.5). Giá trị nhỏ hơn thường loại
+    nhiều dòng hơn. Ngưỡng được tính riêng trong từng trang. Bấm
+    <strong>Làm sạch dữ liệu</strong> để xem tổng số dòng trước/sau, dòng bị loại,
+    tỉ lệ giữ lại, lý do loại và ô đã điền.</p>
+  <p>Bấm <strong>Tải file Excel đã làm sạch</strong> để lưu kết quả về máy. Có thể
+    tải thêm file gốc đối chiếu, trong đó toàn bộ dòng bị loại được tô đỏ. Các
+    trang không chọn được giữ nguyên.
+    File tải về giữ đủ trang tính theo tên và thứ tự ban đầu. Chọn file khác sẽ
+    xóa kết quả cũ và bắt đầu lại từ dữ liệu mới. Nội dung bảng được giữ theo
+    kết quả; định dạng ô, biểu đồ và công thức của file gốc không được giữ lại.</p>
+
+  <p class="note"><strong>Lưu ý:</strong> Chỉ chọn file Excel hợp lệ. Nếu file
+    không đọc được, hãy kiểm tra lại định dạng và nội dung rồi tải lên lần nữa.</p>
+</body>
+</html>
