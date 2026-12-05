@@ -8,12 +8,18 @@ import matplotlib
 matplotlib.use("Agg")
 
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 import streamlit as st
 from openpyxl.utils.exceptions import InvalidFileException
 from xlrd.biffh import XLRDError
 
+from sakura_chart.cleaning import (
+    fill_missing,
+    fractional_imputation_columns,
+    remove_outliers_iqr,
+    remove_response_bias,
+    summarize_iqr_outliers,
+)
 from sakura_chart.data_merge import find_duplicate_records, merge_datasets
 from sakura_chart.excel_export import to_excel_bytes
 from sakura_chart.research_reporting import (
@@ -87,175 +93,6 @@ def dataframe_to_html(dataframe):
     return dataframe.to_html(index=False, escape=True, border=0)
 
 
-def fill_missing(dataframe, method):
-    """Xử lý ô trống trên bản sao; trả về dữ liệu mới và tên cột bị bỏ qua."""
-    allowed_methods = ("mean", "median", "mode", "drop")
-    if method not in allowed_methods:
-        raise ValueError("Cách xử lý ô trống không hợp lệ.")
-
-    result = dataframe.copy()
-    if method == "drop":
-        empty_columns = [
-            column
-            for column in result.columns
-            if len(result) > 0 and result[column].isna().all()
-        ]
-        return result.dropna().copy(), empty_columns
-
-    skipped_columns = []
-    for column in result.columns:
-        if not result[column].isna().any():
-            continue
-        if result[column].isna().all():
-            skipped_columns.append(column)
-            continue
-
-        if method in ("mean", "median"):
-            is_numeric = (
-                pd.api.types.is_numeric_dtype(result[column].dtype)
-                and not pd.api.types.is_bool_dtype(result[column].dtype)
-            )
-            if not is_numeric:
-                skipped_columns.append(column)
-                continue
-            fill_value = (
-                result[column].mean()
-                if method == "mean"
-                else result[column].median()
-            )
-        else:
-            modes = result[column].mode(dropna=True)
-            if modes.empty:
-                skipped_columns.append(column)
-                continue
-            fill_value = modes.iloc[0]
-
-        # Cột số nguyên có thể cần số thập phân để chứa Mean hoặc Median.
-        if (
-            method in ("mean", "median")
-            and pd.api.types.is_extension_array_dtype(result[column].dtype)
-            and pd.api.types.is_integer_dtype(result[column].dtype)
-            and not float(fill_value).is_integer()
-        ):
-            result[column] = result[column].astype("float64").fillna(fill_value)
-        else:
-            result[column] = result[column].fillna(fill_value)
-
-    return result, skipped_columns
-
-
-def remove_outliers_iqr(dataframe, k=1.5):
-    """Loại dòng có số nằm ngoài ngưỡng IQR trong một trang tính."""
-    numeric_columns = dataframe.select_dtypes(include=[np.number]).columns
-    if len(numeric_columns) == 0:
-        return dataframe.copy(), 0
-
-    keep_rows = np.ones(len(dataframe), dtype=bool)
-    for column in numeric_columns:
-        values = dataframe[column].dropna()
-        if values.empty:
-            continue
-
-        q1 = values.quantile(0.25)
-        q3 = values.quantile(0.75)
-        iqr = q3 - q1
-        lower_bound = q1 - k * iqr
-        upper_bound = q3 + k * iqr
-        in_range = dataframe[column].between(lower_bound, upper_bound).fillna(True)
-        keep_rows &= in_range.to_numpy(dtype=bool)
-
-    cleaned = dataframe.loc[keep_rows].copy()
-    removed_rows = int((~keep_rows).sum())
-    return cleaned, removed_rows
-
-
-def _has_repeated_pattern(values, min_repetitions=3):
-    """Kiểm tra toàn bộ chuỗi có lặp một chu kỳ dài từ hai giá trị hay không."""
-    sequence_length = len(values)
-    for pattern_length in range(2, sequence_length // min_repetitions + 1):
-        if sequence_length % pattern_length != 0:
-            continue
-        if all(
-            values[index] == values[index % pattern_length]
-            for index in range(sequence_length)
-        ):
-            return True
-    return False
-
-
-def remove_response_bias(
-    dataframe,
-    question_columns,
-    reverse_pairs=(),
-    detect_straightlining=True,
-    detect_patterns=True,
-    detect_reverse_conflicts=True,
-    min_pattern_repetitions=3,
-):
-    """Loại phiếu khớp quy tắc sàng lọc đã chọn trên bản sao dữ liệu."""
-    question_columns = list(question_columns)
-    if min_pattern_repetitions < 2:
-        raise ValueError("Số lần lặp tối thiểu phải từ 2 trở lên.")
-    if any(column not in dataframe.columns for column in question_columns):
-        raise ValueError("Có cột câu hỏi không tồn tại trong trang tính.")
-
-    pairs = []
-    for pair in reverse_pairs:
-        if len(pair) != 2 or pair[0] == pair[1]:
-            raise ValueError("Mỗi cặp câu thuận/nghịch phải gồm hai cột khác nhau.")
-        if any(column not in dataframe.columns for column in pair):
-            raise ValueError("Có cột trong cặp câu thuận/nghịch không tồn tại.")
-        pairs.append(tuple(pair))
-
-    row_count = len(dataframe)
-    matches = {
-        "straightlining": np.zeros(row_count, dtype=bool),
-        "repeated_pattern": np.zeros(row_count, dtype=bool),
-        "reverse_conflict": np.zeros(row_count, dtype=bool),
-    }
-
-    if question_columns:
-        question_data = dataframe.loc[:, question_columns]
-        if detect_straightlining:
-            answered_count = question_data.notna().sum(axis=1).to_numpy()
-            unique_count = question_data.nunique(axis=1, dropna=True).to_numpy()
-            matches["straightlining"] = (answered_count >= 2) & (unique_count == 1)
-
-        if detect_patterns:
-            for row_index, values in enumerate(
-                question_data.itertuples(index=False, name=None)
-            ):
-                if all(pd.notna(value) for value in values):
-                    matches["repeated_pattern"][row_index] = _has_repeated_pattern(
-                        values, min_pattern_repetitions
-                    )
-
-    if detect_reverse_conflicts:
-        for positive_column, reverse_column in pairs:
-            positive_answers = pd.to_numeric(
-                dataframe[positive_column], errors="coerce"
-            )
-            reverse_answers = pd.to_numeric(
-                dataframe[reverse_column], errors="coerce"
-            )
-            same_high_answer = (
-                positive_answers.isin((4, 5))
-                & positive_answers.eq(reverse_answers)
-            )
-            matches["reverse_conflict"] |= same_high_answer.fillna(False).to_numpy(
-                dtype=bool
-            )
-
-    counts = {
-        rule: int(rule_matches.sum())
-        for rule, rule_matches in matches.items()
-    }
-    remove_rows = np.zeros(row_count, dtype=bool)
-    for rule_matches in matches.values():
-        remove_rows |= rule_matches
-    return dataframe.iloc[~remove_rows].copy(), counts
-
-
 def reset_uploaded_data():
     """Xóa kết quả của workbook cũ khi người dùng chọn file mới."""
     st.session_state.df_raw = None
@@ -286,6 +123,13 @@ def reset_cleaning_result():
     st.session_state.df_clean = None
     st.session_state.last_result = None
     st.session_state.report_files = None
+
+
+def reset_fill_column_choices(widget_prefix, sheet_count):
+    """Đặt lại mặc định cột điền khi người dùng đổi phương pháp."""
+    reset_cleaning_result()
+    for sheet_index in range(sheet_count):
+        st.session_state.pop(f"{widget_prefix}_fill_columns_{sheet_index}", None)
 
 
 def reset_report_result():
@@ -328,15 +172,152 @@ def get_report_metadata(source_key, source_label, sheet_name):
                 "Dòng ngoại lai đã xóa": sheet_result["outliers_removed"],
                 "Ô trống đã điền": sheet_result["filled_cells"],
             }
+            config = sheet_result.get("processing_config")
+            if config is None:
+                metadata["methodology"] = [
+                    "Cấu hình làm sạch của kết quả phiên cũ chưa được lưu."
+                ]
+                return metadata
+            rule_labels = {
+                "straightlining": "đáp án đồng loạt",
+                "repeated_pattern": "chuỗi lặp",
+                "reverse_conflicts": "cặp thuận/nghịch cùng điểm cao",
+            }
+            enabled_rules = [
+                label
+                for rule, label in rule_labels.items()
+                if config["screening_rules"][rule]
+            ]
+            if enabled_rules:
+                reason_counts = sheet_result["bias_by_reason"]
+                metadata["methodology"] = [
+                    "Sàng lọc phiếu theo: " + ", ".join(enabled_rules) + ".",
+                    (
+                        "Lượt đánh dấu theo từng quy tắc: "
+                        + ", ".join(
+                            f"{rule_labels[rule]} "
+                            f"{reason_counts[rule]}"
+                            for rule in rule_labels
+                            if config["screening_rules"][rule]
+                        )
+                        + ". Các lượt có thể chồng lặp; mỗi phiếu bị loại chỉ "
+                        "tính một lần."
+                    ),
+                ]
+            else:
+                metadata["methodology"] = [
+                    "Không bật quy tắc sàng lọc phiếu."
+                ]
+
+            fill_method_labels = {
+                "mean": "Mean",
+                "median": "Median",
+                "mode": "Mode",
+                "drop": "Xóa dòng có ô trống",
+            }
+            fill_columns = ", ".join(map(str, config["fill_columns"])) or "không có"
+            if config["missing_method"] == "drop":
+                metadata["methodology"].append(
+                    f"{fill_method_labels[config['missing_method']]} trên các cột: "
+                    f"{fill_columns}."
+                )
+            else:
+                metadata["methodology"].append(
+                    f"Điền ô trống bằng {fill_method_labels[config['missing_method']]} "
+                    f"trên các cột: {fill_columns}."
+                )
+            metadata["methodology"].append(
+                f"Ô trống đã điền: {sheet_result['filled_cells']}."
+            )
+            if config["filter_outliers"]:
+                iqr_columns = ", ".join(map(str, config["iqr_columns"])) or "không có"
+                metadata["methodology"].append(
+                    f"Lọc IQR với k = {config['iqr_factor']:g} trên các cột: "
+                    f"{iqr_columns}; số dòng bị loại: "
+                    f"{sheet_result['outliers_removed']}."
+                )
+            else:
+                metadata["methodology"].append("Không bật lọc ngoại lai IQR.")
+        elif sheet_result is not None:
+            metadata["methodology"] = [
+                "Trang tính này không được chọn làm sạch; dữ liệu gốc được giữ nguyên."
+            ]
     if source_key == "merged" and st.session_state.merge_result is not None:
         merge_result = st.session_state.merge_result
+        join_labels = {
+            "inner": "Inner (chỉ ID có ở mọi nguồn)",
+            "left": "Left (giữ ID của nguồn chính)",
+            "outer": "Outer (giữ mọi ID)",
+        }
+        conflict_labels = {
+            "drop_conflicts": "loại dòng có mâu thuẫn",
+            "prefer_primary": (
+                f"ưu tiên nguồn chính “{merge_result['primary_source']}”"
+            ),
+        }
         metadata["merge_summary"] = {
             "Số file nguồn": len(merge_result["source_names"]),
             "Mã trùng đã loại": sum(merge_result["duplicates_removed"]),
             "Dòng có mâu thuẫn": merge_result["rows_with_conflicts"],
             "Dòng sau khi ghép": len(merge_result["dataframe"]),
         }
+        metadata["methodology"] = [
+            "Ghép dữ liệu theo kiểu "
+            + join_labels.get(merge_result["join_type"], merge_result["join_type"])
+            + ".",
+            "Mã định danh trùng đã loại: "
+            + str(sum(merge_result["duplicates_removed"]))
+            + ".",
+            "Xử lý mâu thuẫn bằng cách "
+            + conflict_labels.get(
+                merge_result["conflict_strategy"],
+                merge_result["conflict_strategy"],
+            )
+            + f"; số dòng có mâu thuẫn: {merge_result['rows_with_conflicts']}.",
+            f"Số dòng sau ghép: {len(merge_result['dataframe'])}.",
+        ]
     return metadata
+
+
+def get_default_analysis_columns(source_key, sheet_name, numeric_columns):
+    """Ưu tiên câu hỏi số đã chọn; nếu chưa khai báo thì dùng mọi biến số."""
+    if source_key in ("cleaned", "raw") and sheet_name in st.session_state.sheet_names:
+        sheet_index = st.session_state.sheet_names.index(sheet_name)
+        widget_prefix = f"workbook_{st.session_state.upload_version}"
+        selected_questions = st.session_state.get(
+            f"{widget_prefix}_questions_{sheet_index}",
+            [],
+        )
+        question_columns = [
+            column
+            for column in numeric_columns
+            if column in selected_questions
+        ]
+        if question_columns:
+            return question_columns
+    return list(numeric_columns)
+
+
+def get_default_reverse_items(source_key, sheet_name, available_items):
+    """Dùng các câu nghịch đã khai báo cho sàng lọc nếu vẫn được chọn."""
+    if source_key not in ("cleaned", "raw"):
+        return []
+    if sheet_name not in st.session_state.sheet_names:
+        return []
+
+    sheet_index = st.session_state.sheet_names.index(sheet_name)
+    widget_prefix = f"workbook_{st.session_state.upload_version}"
+    pair_count = int(
+        st.session_state.get(f"{widget_prefix}_pair_count_{sheet_index}", 0)
+    )
+    reverse_items = []
+    for pair_index in range(pair_count):
+        reverse_item = st.session_state.get(
+            f"{widget_prefix}_reverse_{sheet_index}_{pair_index}"
+        )
+        if reverse_item in available_items and reverse_item not in reverse_items:
+            reverse_items.append(reverse_item)
+    return reverse_items
 
 
 def render_chart_download(figure, chart_name, key_prefix):
@@ -1244,10 +1225,96 @@ with tab_clean:
             for error in pair_errors:
                 st.warning(error)
 
+            method = st.radio(
+                "Cách xử lý ô trống",
+                options=["mean", "median", "mode", "drop"],
+                format_func=lambda value: {
+                    "mean": "Mean — điền số trung bình (chỉ cột số)",
+                    "median": "Median — điền số ở giữa (chỉ cột số)",
+                    "mode": "Mode — điền giá trị xuất hiện nhiều nhất",
+                    "drop": "Xóa dòng có ít nhất một ô trống",
+                }[value],
+                key=f"{widget_prefix}_missing_method",
+                on_change=reset_fill_column_choices,
+                args=(widget_prefix, len(sheet_names)),
+            )
+            st.caption(
+                "Mode mặc định chỉ chọn cột số; có thể chọn thêm cột văn bản. "
+                "Xóa dòng mặc định xét mọi cột."
+            )
+            fill_columns_by_sheet = {}
+            iqr_columns_by_sheet = {}
+            for sheet_index, sheet_name in enumerate(sheet_names):
+                if sheet_name not in selected_sheet_names:
+                    continue
+                dataframe = raw_sheets[sheet_name]
+                numeric_columns = get_numeric_columns(dataframe)
+                default_fill_columns = (
+                    list(dataframe.columns)
+                    if method == "drop"
+                    else numeric_columns
+                )
+                fill_columns_by_sheet[sheet_name] = st.multiselect(
+                    f"Cột xử lý ô trống — {sheet_name}",
+                    options=list(dataframe.columns),
+                    default=default_fill_columns,
+                    key=f"{widget_prefix}_fill_columns_{sheet_index}",
+                    on_change=reset_cleaning_result,
+                )
+
+            filter_outliers = st.checkbox(
+                "Loại giá trị bất thường (IQR)",
+                key=f"{widget_prefix}_filter_outliers",
+                on_change=reset_cleaning_result,
+                help=(
+                    "Tìm khoảng chứa phần lớn số liệu rồi loại dòng có số nằm "
+                    "ngoài khoảng. k nhỏ hơn thường lọc nhiều dòng hơn."
+                ),
+            )
+            iqr_factor = st.number_input(
+                "Hệ số k",
+                min_value=0.5,
+                max_value=5.0,
+                value=1.5,
+                step=0.1,
+                disabled=not filter_outliers,
+                key=f"{widget_prefix}_iqr_factor",
+                on_change=reset_cleaning_result,
+            )
+            if filter_outliers:
+                st.caption(
+                    "Chỉ chọn cột số để lọc. Mặc định là các câu hỏi dạng số "
+                    "đã chọn ở phần sàng lọc; hãy bỏ mã phiếu hoặc tuổi nếu "
+                    "không muốn dùng chúng để xác định ngoại lai."
+                )
+                for sheet_index, sheet_name in enumerate(sheet_names):
+                    if sheet_name not in selected_sheet_names:
+                        continue
+                    dataframe = raw_sheets[sheet_name]
+                    numeric_columns = get_numeric_columns(dataframe)
+                    default_iqr_columns = [
+                        column
+                        for column in question_columns_by_sheet[sheet_name]
+                        if column in numeric_columns
+                    ]
+                    iqr_columns_by_sheet[sheet_name] = st.multiselect(
+                        f"Cột số dùng cho IQR — {sheet_name}",
+                        options=numeric_columns,
+                        default=default_iqr_columns,
+                        key=f"{widget_prefix}_iqr_columns_{sheet_index}",
+                        on_change=reset_cleaning_result,
+                    )
+            else:
+                iqr_columns_by_sheet = {
+                    sheet_name: []
+                    for sheet_name in selected_sheets
+                }
+
             with st.form("cleaning_options"):
                 st.subheader("Sàng lọc phiếu trả lời")
                 detect_straightlining = st.checkbox(
                     "Loại phiếu có cùng một đáp án cho các câu đã trả lời",
+                    key=f"{widget_prefix}_detect_straightlining",
                     help=(
                         "Bỏ qua câu trống; cần ít nhất hai câu có trả lời và "
                         "các đáp án đó phải giống nhau."
@@ -1255,6 +1322,7 @@ with tab_clean:
                 )
                 detect_patterns = st.checkbox(
                     "Loại phiếu có chuỗi câu trả lời lặp",
+                    key=f"{widget_prefix}_detect_patterns",
                     help=(
                         "Cả chuỗi câu đã chọn phải có trả lời và một chu kỳ dài "
                         "từ 2 trở lên phải lặp liên tiếp ít nhất 3 lần."
@@ -1262,6 +1330,7 @@ with tab_clean:
                 )
                 detect_reverse_conflicts = st.checkbox(
                     "Loại phiếu có điểm cao giống nhau ở câu thuận/nghịch",
+                    key=f"{widget_prefix}_detect_reverse_conflicts",
                     help=(
                         "Dùng các cặp đã chọn phía trên; đánh dấu nếu có ít nhất "
                         "một cặp cùng điểm 4 hoặc 5 trên thang 1–5."
@@ -1271,30 +1340,10 @@ with tab_clean:
                     "Sàng lọc diễn ra trên dữ liệu gốc trước khi điền ô trống "
                     "và lọc IQR."
                 )
-                method = st.radio(
-                    "Cách xử lý ô trống",
-                    options=["mean", "median", "mode", "drop"],
-                    format_func=lambda value: {
-                        "mean": "Mean — điền số trung bình (chỉ cột số)",
-                        "median": "Median — điền số ở giữa (chỉ cột số)",
-                        "mode": "Mode — điền giá trị xuất hiện nhiều nhất",
-                        "drop": "Xóa dòng có ít nhất một ô trống",
-                    }[value],
-                )
-                filter_outliers = st.checkbox(
-                    "Loại giá trị bất thường (IQR)",
-                    help=(
-                        "Tìm khoảng chứa phần lớn số liệu rồi loại dòng có số nằm "
-                        "ngoài khoảng. k nhỏ hơn thường lọc nhiều dòng hơn."
-                    ),
-                )
-                iqr_factor = st.number_input(
-                    "Hệ số k",
-                    min_value=0.5,
-                    max_value=5.0,
-                    value=1.5,
-                    step=0.1,
-                    disabled=not filter_outliers,
+                preview_iqr = st.form_submit_button(
+                    "Xem trước số dòng IQR sẽ loại",
+                    disabled=bool(pair_errors and detect_reverse_conflicts),
+                    use_container_width=True,
                 )
                 apply_cleaning = st.form_submit_button(
                     "Làm sạch dữ liệu",
@@ -1302,6 +1351,61 @@ with tab_clean:
                     disabled=bool(pair_errors and detect_reverse_conflicts),
                     use_container_width=True,
                 )
+
+            if preview_iqr:
+                if not filter_outliers:
+                    st.info("Bật lọc IQR để xem trước số dòng bị loại.")
+                else:
+                    preview_rows = []
+                    for sheet_name in selected_sheets:
+                        dataframe = raw_sheets[sheet_name]
+                        screened, _ = remove_response_bias(
+                            dataframe,
+                            question_columns_by_sheet[sheet_name],
+                            reverse_pairs=reverse_pairs_by_sheet[sheet_name],
+                            detect_straightlining=detect_straightlining,
+                            detect_patterns=detect_patterns,
+                            detect_reverse_conflicts=detect_reverse_conflicts,
+                        )
+                        filled, _ = fill_missing(
+                            screened,
+                            method,
+                            columns=fill_columns_by_sheet[sheet_name],
+                        )
+                        iqr_columns = iqr_columns_by_sheet[sheet_name]
+                        preview = summarize_iqr_outliers(
+                            filled,
+                            iqr_factor,
+                            columns=iqr_columns,
+                        )
+                        preview_rows.append(
+                            {
+                                "Trang tính": sheet_name,
+                                "Dòng trước IQR": len(filled),
+                                "Dòng IQR dự kiến loại": preview["rows_to_remove"],
+                                "Cột có IQR = 0": ", ".join(
+                                    map(str, preview["zero_iqr_columns"])
+                                )
+                                or "Không",
+                            }
+                        )
+                    st.dataframe(
+                        pd.DataFrame(preview_rows),
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+                    st.caption(
+                        "Tổng số dòng IQR dự kiến loại: "
+                        f"{sum(row['Dòng IQR dự kiến loại'] for row in preview_rows)}"
+                    )
+                    for row in preview_rows:
+                        if row["Cột có IQR = 0"] != "Không":
+                            st.warning(
+                                f"Trang tính “{row['Trang tính']}” có IQR bằng "
+                                f"0 ở cột: {row['Cột có IQR = 0']}. Với quy tắc "
+                                "hiện tại, mọi giá trị khác ngưỡng đều có thể "
+                                "bị loại; hãy kiểm tra lựa chọn cột và dữ liệu."
+                            )
 
             if apply_cleaning and pair_errors and detect_reverse_conflicts:
                 st.error(
@@ -1336,6 +1440,7 @@ with tab_clean:
                             "filled_cells": 0,
                             "outliers_removed": 0,
                             "removed_positions": [],
+                            "processing_config": None,
                         }
                         continue
 
@@ -1350,6 +1455,8 @@ with tab_clean:
 
                     question_columns = question_columns_by_sheet[sheet_name]
                     reverse_pairs = reverse_pairs_by_sheet[sheet_name]
+                    fill_columns = fill_columns_by_sheet[sheet_name]
+                    iqr_columns = iqr_columns_by_sheet[sheet_name]
                     if detect_straightlining and len(question_columns) < 2:
                         warnings.append(
                             f"Trang tính “{sheet_name}”: cần chọn ít nhất hai cột "
@@ -1376,7 +1483,23 @@ with tab_clean:
                     )
                     bias_removed = len(dataframe) - len(screened)
                     missing_before_fill = int(screened.isna().sum().sum())
-                    cleaned, skipped_columns = fill_missing(screened, method)
+                    fractional_columns = fractional_imputation_columns(
+                        screened,
+                        method,
+                        columns=fill_columns,
+                    )
+                    if fractional_columns:
+                        warnings.append(
+                            f"Trang tính “{sheet_name}”: Mean/Median có thể tạo "
+                            "điểm thập phân trong cột dạng số nguyên: "
+                            + ", ".join(map(str, fractional_columns))
+                            + ". Kiểm tra thang điểm trước khi sử dụng."
+                        )
+                    cleaned, skipped_columns = fill_missing(
+                        screened,
+                        method,
+                        columns=fill_columns,
+                    )
                     missing_removed = len(screened) - len(cleaned)
                     filled_cells = (
                         max(
@@ -1422,27 +1545,44 @@ with tab_clean:
                                 + "."
                             )
 
-                    numeric_columns = (
-                        cleaned.drop(columns=[audit_marker])
-                        .select_dtypes(include=[np.number])
-                        .columns
-                    )
-                    if method in ("mean", "median") and len(numeric_columns) == 0:
+                    numeric_fill_columns = [
+                        column
+                        for column in fill_columns
+                        if column in get_numeric_columns(cleaned)
+                    ]
+                    if method in ("mean", "median") and not numeric_fill_columns:
                         warnings.append(
-                            f"Trang tính “{sheet_name}”: không có cột số để điền "
+                            f"Trang tính “{sheet_name}”: chưa chọn cột số để điền "
                             "theo cách đã chọn."
                         )
 
                     outliers_removed = 0
                     if filter_outliers:
-                        if len(numeric_columns) == 0:
+                        if not iqr_columns:
                             warnings.append(
-                                f"Trang tính “{sheet_name}”: không có cột số để "
+                                f"Trang tính “{sheet_name}”: chưa chọn cột số để "
                                 "lọc giá trị bất thường."
                             )
-                        cleaned, outliers_removed = remove_outliers_iqr(
-                            cleaned, iqr_factor
-                        )
+                        else:
+                            iqr_preview = summarize_iqr_outliers(
+                                cleaned,
+                                iqr_factor,
+                                columns=iqr_columns,
+                            )
+                            if iqr_preview["zero_iqr_columns"]:
+                                warnings.append(
+                                    f"Trang tính “{sheet_name}” có IQR bằng 0 ở "
+                                    "cột: "
+                                    + ", ".join(
+                                        map(str, iqr_preview["zero_iqr_columns"])
+                                    )
+                                    + ". Kiểm tra kết quả lọc trước khi sử dụng."
+                                )
+                            cleaned, outliers_removed = remove_outliers_iqr(
+                                cleaned,
+                                iqr_factor,
+                                columns=iqr_columns,
+                            )
 
                     retained_positions = {
                         int(position)
@@ -1463,6 +1603,20 @@ with tab_clean:
                         "filled_cells": filled_cells,
                         "outliers_removed": outliers_removed,
                         "removed_positions": removed_positions,
+                        "processing_config": {
+                            "question_columns": list(question_columns),
+                            "reverse_pairs": [list(pair) for pair in reverse_pairs],
+                            "screening_rules": {
+                                "straightlining": detect_straightlining,
+                                "repeated_pattern": detect_patterns,
+                                "reverse_conflicts": detect_reverse_conflicts,
+                            },
+                            "missing_method": method,
+                            "fill_columns": list(fill_columns),
+                            "filter_outliers": filter_outliers,
+                            "iqr_factor": float(iqr_factor),
+                            "iqr_columns": list(iqr_columns),
+                        },
                     }
 
                 for warning in warnings:
@@ -1689,6 +1843,21 @@ with tab_visualize:
                     )
 
             st.markdown("#### Ma trận tương quan")
+            default_correlation_columns = get_default_analysis_columns(
+                source_key,
+                sheet_name,
+                numeric_columns,
+            )
+            correlation_columns = st.multiselect(
+                "Biến đưa vào ma trận tương quan",
+                options=numeric_columns,
+                default=default_correlation_columns,
+                key=f"visualization_correlation_columns_{source_key}_{sheet_name}",
+                help=(
+                    "Chọn câu hỏi hoặc biến nghiên cứu; bỏ mã định danh, tuổi "
+                    "hay cột số không cần phân tích."
+                ),
+            )
             correlation_method = st.selectbox(
                 "Phương pháp tính tương quan",
                 options=["pearson", "spearman"],
@@ -1697,7 +1866,9 @@ with tab_visualize:
             )
             try:
                 correlation_figure = create_correlation_figure(
-                    dataframe, correlation_method
+                    dataframe,
+                    correlation_method,
+                    columns=correlation_columns,
                 )
             except ValueError as error:
                 st.info(str(error))
@@ -1773,13 +1944,60 @@ with tab_report:
             key="report_title",
             on_change=reset_report_result,
         )
+        report_analysis_columns = st.multiselect(
+            "Biến số đưa vào thống kê mô tả và tương quan",
+            options=report_numeric_columns,
+            default=get_default_analysis_columns(
+                report_source_key,
+                report_sheet_name,
+                report_numeric_columns,
+            ),
+            key=f"report_analysis_columns_{report_source_key}_{report_sheet_name}",
+            on_change=reset_report_result,
+            help=(
+                "Chọn câu hỏi hoặc biến nghiên cứu; bỏ mã định danh, tuổi hay "
+                "cột số không cần phân tích."
+            ),
+        )
         alpha_columns = st.multiselect(
             "Câu hỏi dạng số để tính Cronbach’s Alpha (không bắt buộc)",
             options=report_numeric_columns,
-            key="report_alpha_columns",
+            key=f"report_alpha_columns_{report_source_key}_{report_sheet_name}",
             on_change=reset_report_result,
             help="Chỉ chọn các câu hỏi thuộc cùng một thang đo.",
         )
+        default_reverse_items = get_default_reverse_items(
+            report_source_key,
+            report_sheet_name,
+            alpha_columns,
+        )
+        reverse_items = st.multiselect(
+            "Câu nghịch cần đảo điểm trong thang đo (không bắt buộc)",
+            options=alpha_columns,
+            default=default_reverse_items,
+            key=f"report_reverse_items_{report_source_key}_{report_sheet_name}",
+            on_change=reset_report_result,
+            help=(
+                "Các cặp câu nghịch đã chọn ở tab làm sạch được gợi ý tự động; "
+                "hãy xác nhận câu và thang điểm trước khi tính."
+            ),
+        )
+        scale_min = None
+        scale_max = None
+        if reverse_items:
+            scale_columns = st.columns(2)
+            scale_min = scale_columns[0].number_input(
+                "Cận dưới thang điểm",
+                value=1.0,
+                key=f"report_scale_min_{report_source_key}_{report_sheet_name}",
+                on_change=reset_report_result,
+            )
+            scale_max = scale_columns[1].number_input(
+                "Cận trên thang điểm",
+                value=5.0,
+                key=f"report_scale_max_{report_source_key}_{report_sheet_name}",
+                on_change=reset_report_result,
+            )
         distribution_options = ["(Không chọn)"] + report_numeric_columns
         report_distribution = st.selectbox(
             "Biến số minh họa trong báo cáo",
@@ -1820,11 +2038,21 @@ with tab_report:
                 if alpha_columns:
                     try:
                         alpha_result = cronbach_alpha(
-                            report_dataframe, alpha_columns
+                            report_dataframe,
+                            alpha_columns,
+                            reverse_items=reverse_items,
+                            scale_min=scale_min,
+                            scale_max=scale_max,
                         )
                     except ValueError as error:
                         st.error(f"Không tính được Cronbach’s Alpha: {error}")
                         alpha_valid = False
+                    else:
+                        if alpha_result["alpha"] < 0:
+                            st.warning(
+                                "Cronbach’s Alpha âm. Kiểm tra câu nghịch, "
+                                "mã hóa ngược và thang điểm đã khai báo."
+                            )
 
                 if alpha_valid:
                     report_figures = {}
@@ -1839,11 +2067,13 @@ with tab_report:
                             st.warning(
                                 f"Không tạo được biểu đồ phân phối: {error}"
                             )
-                    if len(report_numeric_columns) >= 2:
+                    if len(report_analysis_columns) >= 2:
                         try:
                             report_figures["Tương quan Pearson"] = (
                                 create_correlation_figure(
-                                    report_dataframe, "pearson"
+                                    report_dataframe,
+                                    "pearson",
+                                    columns=report_analysis_columns,
                                 )
                             )
                         except ValueError as error:
@@ -1875,15 +2105,19 @@ with tab_report:
                             metadata=report_metadata,
                             alpha_result=alpha_result,
                             figures=report_figures,
+                            columns=report_analysis_columns,
                         )
                         report_statistics = descriptive_statistics(
-                            report_dataframe
+                            report_dataframe,
+                            columns=report_analysis_columns,
                         )
                         report_correlations = {}
                         for method in ("pearson", "spearman"):
                             try:
                                 report_correlations[method] = correlation_matrix(
-                                    report_dataframe, method
+                                    report_dataframe,
+                                    method,
+                                    columns=report_analysis_columns,
                                 )
                             except ValueError:
                                 report_correlations[method] = None

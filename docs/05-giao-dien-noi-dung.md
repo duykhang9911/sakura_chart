@@ -16,9 +16,10 @@ Mọi nhãn, nút và thông báo viết bằng tiếng Việt đơn giản, kh�
    nguồn đối chiếu (tô đỏ dòng bị loại) nằm cạnh nhau phía trên phần xem trước.
 2. **Làm sạch dữ liệu:** chọn trang tính; với từng trang, chọn các cột câu hỏi
    và cặp câu thuận/nghịch. Bật/tắt ba quy tắc sàng lọc riêng: đáp án đồng loạt,
-   chuỗi lặp, câu thuận/nghịch cùng điểm cao. Sau đó chọn “Cách xử lý ô trống”,
-   một trong bốn lựa chọn, hộp tích “Loại giá trị bất thường (IQR)”, “Hệ số k”,
-   nút “Làm sạch dữ liệu”, chỉ số dòng trước/sau, dòng bị loại, tỉ lệ giữ lại,
+   chuỗi lặp, câu thuận/nghịch cùng điểm cao. Chọn cột áp dụng cho cách xử lý
+   ô trống; Mode mặc định chỉ chọn cột số, còn Xóa dòng mặc định chọn mọi cột.
+   IQR cho chọn cột số, xem trước số dòng bị loại và cảnh báo IQR bằng 0.
+   Sau đó bấm “Làm sạch dữ liệu” để xem chỉ số dòng trước/sau, dòng bị loại, tỉ lệ giữ lại,
    lý do loại và ô đã điền. Hai nút tải file sạch và file gốc đối chiếu (tô đỏ
    dòng bị loại) nằm cạnh nhau trước phần chi tiết từng trang.
 
@@ -26,17 +27,27 @@ Mọi nhãn, nút và thông báo viết bằng tiếng Việt đơn giản, kh�
    để xem histogram/KDE và boxplot; chọn Pearson hoặc Spearman để xem heatmap;
    chọn biến phân loại và kiểu cột/tròn. Có nút tải PNG/SVG.
 4. **Xuất báo cáo nghiên cứu:** nhập tiêu đề, chọn nguồn/trang và các câu hỏi số
-   để tính Cronbach’s Alpha (tùy chọn); xem thống kê, tương quan, tóm tắt xử lý,
+   để tính Cronbach’s Alpha (tùy chọn), đánh dấu câu nghịch và khai báo cận thang
+   điểm; chọn biến dùng trong thống kê/tương quan; xem tóm tắt xử lý,
    nhận xét và biểu đồ; tải báo cáo Word hoặc Excel nhiều sheet.
 
 ## Giải thích dễ hiểu
 
 - **Mean:** điền số trung bình của cột; chỉ dùng cho cột số.
 - **Median:** điền số ở giữa khi xếp các số từ nhỏ đến lớn; chỉ dùng cho cột số.
-- **Mode:** điền giá trị xuất hiện nhiều nhất; dùng được cho cột chữ và cột số.
-- **IQR:** tìm khoảng chứa phần lớn số liệu rồi loại dòng có số nằm ngoài khoảng.
-  Tính riêng trong từng trang tính; `k` mặc định 1.5, giới hạn từ 0.5 đến 5;
-  `k` nhỏ hơn thường lọc nhiều dòng hơn.
+- **Mode:** điền giá trị xuất hiện nhiều nhất; mặc định chọn cột số, có thể chọn
+  thêm cột chữ.
+- **IQR:** chỉ tính trên cột số đã chọn (mặc định là câu hỏi số được chọn);
+  `k` mặc định 1.5, giới hạn từ 0.5 đến 5. Xem trước số dòng bị loại. Khi IQR
+  bằng 0, các giá trị khác ngưỡng có thể bị loại; ứng dụng cảnh báo và không
+  tự đổi phương pháp.
+- **Câu thuận/nghịch:** chỉ cặp cùng điểm 4 hoặc 5 trên thang 1–5 bị đánh dấu;
+  điểm 1/1, 2/2 và 3/3 không bị đánh dấu theo giới hạn quy tắc hiện tại.
+- **Cronbach’s Alpha:** câu nghịch được đảo bằng `min + max - điểm` sau khi chọn
+  câu và khai báo cận thang đo. Alpha âm sẽ được cảnh báo; không tự đoán câu
+  nghịch hoặc cận thang.
+- Thống kê mô tả và tương quan chỉ dùng biến số được chọn; bỏ mã định danh/tuổi
+  nếu không thuộc nội dung phân tích.
 
 Cách xử lý ô trống và hệ số `k` áp dụng cho các trang được chọn; dữ liệu không
 bị gộp giữa các trang. Trang tính rỗng vẫn được giữ trong file tải xuống.
@@ -64,10 +75,12 @@ bị gộp giữa các trang. Trang tính rỗng vẫn được giữ trong file
 | Định dạng sai hoặc file hỏng | “Không đọc được file. Hãy chọn file .xlsx hoặc .xls hợp lệ.” |
 | Không có dòng hoặc cột | “File không có dòng dữ liệu hoặc không có cột để xử lý.” |
 | Không có ô trống | “Dữ liệu không có ô trống; bạn vẫn có thể lọc giá trị bất thường.” |
-| Mean/Median không có cột số | “Không có cột số để điền theo cách đã chọn.” |
+| Mean/Median chưa chọn cột số | “Chưa chọn cột số để điền theo cách đã chọn.” |
 | Có cột chữ bị bỏ qua | “Đã bỏ qua các cột không phải dạng số: [tên cột].” |
 | Cột trống hoàn toàn | “Cột [tên cột] trống hoàn toàn nên không thể điền.” |
-| Bật IQR nhưng không có cột số | “Không có cột số để lọc giá trị bất thường.” |
+| Bật IQR nhưng chưa chọn cột số | “Chưa chọn cột số để lọc giá trị bất thường.” |
+| IQR bằng 0 | Cảnh báo tên cột và số dòng dự kiến bị loại; người dùng kiểm tra trước khi áp dụng |
+| Mean/Median có thể tạo điểm lẻ | Cảnh báo tên cột dạng số nguyên; người dùng kiểm tra thang điểm |
 | Một trang không có cột số | Nêu tên trang tính và thông báo không có cột số để xử lý |
 | Một trang rỗng | Nêu tên trang tính; giữ trang này trong file tải xuống |
 | Không chọn trang nào để làm sạch | “Hãy chọn ít nhất một trang tính cần làm sạch.” |

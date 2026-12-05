@@ -15,24 +15,33 @@
    tự xem và chọn dòng giữ lại theo từng ID trùng, hoặc chọn giữ dòng đầu/cuối;
    ghép Inner, Left hoặc Outer;
    xem các trường mâu thuẫn rồi loại dòng mâu thuẫn hoặc ưu tiên nguồn chính.
+9. Vẽ biểu đồ phân phối, tương quan và nhân khẩu học; chọn biến dùng cho heatmap
+   và tải biểu đồ PNG/SVG.
+10. Tạo báo cáo Word hoặc Excel gồm thống kê mô tả, tương quan, Cronbach’s Alpha
+    tùy chọn, tóm tắt làm sạch/ghép, nhận xét và biểu đồ minh họa.
 
 ## Ngoài phạm vi
 
-Không thêm cách điền/lọc khác; phân tích thống kê, học máy hoặc biểu đồ dữ liệu;
+Không thêm cách điền/lọc khác; thống kê suy luận, học máy hoặc kiểm định giả thuyết;
 đăng nhập, lịch sử, cơ sở dữ liệu hay lưu file lên máy chủ; dịch vụ/API ngoài;
 định dạng khác Excel; tự đổi kiểu, tên cột hoặc xóa cột; đóng gói `.exe`, Docker,
 triển khai máy chủ; đa ngôn ngữ hoặc thay bố cục tab.
+Không hỗ trợ mẫu báo cáo tùy biến hay phân tích ngoài thống kê mô tả, Pearson/
+Spearman và Cronbach’s Alpha.
 Không thêm tiêu chí sàng lọc thiên lệch ngoài ba quy tắc đã nêu; không tự đoán
 cột câu hỏi hay cặp câu thuận/nghịch.
 
 ## Quy tắc xử lý
 
-- Mean và Median chỉ điền cột số. Cột chữ được giữ nguyên và báo tên cột bị bỏ qua.
-- Mode điền được mọi cột; nếu một cột trống hoàn toàn thì cảnh báo và giữ nguyên.
-- Xóa dòng dùng `dropna()` trên toàn bảng của trang được chọn.
+- Mean và Median chỉ điền cột số đã chọn. Cột chữ được giữ nguyên và báo tên
+  cột bị bỏ qua; cảnh báo nếu giá trị điền có thể là số thập phân trên thang nguyên.
+- Mode điền được mọi cột đã chọn; mặc định giao diện chọn cột số và cho phép
+  thêm cột chữ. Nếu một cột trống hoàn toàn thì cảnh báo và giữ nguyên.
+- Xóa dòng xét ô trống trong các cột đã chọn; mặc định giao diện chọn mọi cột.
 - Đọc tất cả trang tính theo thứ tự ban đầu; nêu tên từng trang cho người dùng.
-- Mặc định chọn toàn bộ trang tính. Các trang được chọn dùng cùng lựa chọn điền
-  và hệ số `k`, nhưng phép tính dùng riêng dữ liệu từng trang; không gộp trang.
+- Mặc định chọn toàn bộ trang tính. Cùng cách điền và hệ số `k` áp dụng cho
+  mọi trang được chọn; cột điền và cột IQR được chọn riêng theo trang. Phép
+  tính dùng riêng dữ liệu từng trang.
 - Cột câu hỏi được người dùng chọn thủ công theo từng trang. Đáp án đồng loạt
   được xác định khi có ít nhất hai câu đã trả lời và mọi đáp án đã trả lời giống
   nhau; ô trống bị bỏ qua.
@@ -44,8 +53,16 @@ cột câu hỏi hay cặp câu thuận/nghịch.
   bị đánh dấu nếu có ít nhất một cặp cùng giá trị 4 hoặc 5.
 - Sàng lọc chạy trên dữ liệu gốc trước khi điền ô trống rồi lọc IQR. Mỗi phiếu
   chỉ bị xóa một lần dù khớp nhiều quy tắc; số đếm theo nguyên nhân có thể trùng.
-- Trong từng trang được chọn, điền ô trống trước khi lọc IQR. Tính Q1, Q3 riêng cho mọi
-  cột số; loại dòng nếu bất kỳ cột số nào ngoài `[Q1 - k × IQR, Q3 + k × IQR]`.
+- Trong từng trang được chọn, điền ô trống trước khi lọc IQR. Tính Q1, Q3 riêng
+  cho từng cột số được chọn; loại dòng nếu cột đó ngoài
+  `[Q1 - k × IQR, Q3 + k × IQR]`. Mặc định giao diện chọn cột câu hỏi dạng số;
+  cho xem trước số dòng bị loại và cảnh báo khi IQR bằng 0, không tự đổi thuật toán.
+- Cặp câu thuận/nghịch chỉ đánh dấu cùng điểm 4 hoặc 5 trên thang 1–5; cặp 1/1,
+  2/2 hoặc 3/3 không bị đánh dấu. Đây là giới hạn có chủ ý của quy tắc hiện tại.
+- Thống kê mô tả, ma trận tương quan và heatmap chỉ dùng các biến số được chọn.
+- Cronbach’s Alpha có thể đảo các câu nghịch được chọn bằng `min + max - điểm`;
+  người dùng phải khai báo cận thang điểm. Alpha âm được cảnh báo, không tự đảo
+  câu hoặc suy đoán cận.
 - Giữ lại trang tính rỗng và tên/thứ tự của mọi trang trong file xuất.
 - Trang không được chọn giữ nguyên dữ liệu trong file xuất.
 - File xuất giữ dữ liệu dạng bảng; định dạng ô, biểu đồ hoặc công thức của file gốc không được bảo toàn.

@@ -44,12 +44,12 @@ Agent chỉ được xây dựng và sửa các chức năng sau:
 | 2 | Tổng quan dữ liệu | Với từng trang tính: xem nhanh bảng (`head`), kích thước, kiểu dữ liệu, giá trị khuyết thiếu theo cột |
 | 3 | Chọn trang tính | Chọn toàn bộ hoặc một số trang cần làm sạch; trang không chọn được giữ nguyên |
 | 4 | Sàng lọc phiếu trả lời | Chọn cột câu hỏi riêng từng trang; tùy chọn loại đáp án đồng loạt, chuỗi lặp hoặc mâu thuẫn cặp câu thuận/nghịch |
-| 5 | Điền khuyết thiếu | Chỉ 4 lựa chọn: Mean, Median, Mode, Xóa dòng; cùng lựa chọn áp dụng độc lập cho các trang được chọn |
-| 6 | Lọc ngoại lai | Chỉ phương pháp khoảng tứ phân vị (IQR); hệ số k cho người dùng chỉnh, mặc định 1.5; ngưỡng tính riêng trong từng trang được chọn |
+| 5 | Điền khuyết thiếu | Chỉ 4 lựa chọn: Mean, Median, Mode, Xóa dòng; chọn cột riêng từng trang; giao diện mặc định chọn cột số, riêng Xóa dòng mặc định chọn mọi cột; cảnh báo khi Mean/Median có thể tạo điểm thập phân trên thang nguyên |
+| 6 | Lọc ngoại lai | Chỉ phương pháp khoảng tứ phân vị (IQR); chọn cột số riêng từng trang, mặc định là câu hỏi dạng số đã chọn; hệ số k mặc định 1.5; xem trước số dòng bị loại và cảnh báo khi IQR bằng 0 |
 | 7 | Tải xuống | Xuất một file `.xlsx` giữ tất cả trang theo tên/thứ tự; làm sạch trang được chọn và giữ nguyên trang không chọn |
 | 8 | Ghép và đối chiếu nhiều file | Chọn từ hai file Excel trở lên và trang tính cần ghép; chọn cột mã riêng cho từng nguồn; xem từng nhóm ID trùng và chọn dòng giữ lại hoặc chọn giữ đầu/cuối; ghép Inner/Left/Outer; hiển thị mâu thuẫn và loại dòng mâu thuẫn hoặc ưu tiên nguồn chính; tải kết quả `.xlsx`. |
-| 9 | Trực quan hóa dữ liệu | Chọn dữ liệu và biến để vẽ histogram có KDE, boxplot, heatmap Pearson/Spearman, biểu đồ cột hoặc tròn; tải ảnh PNG/SVG. |
-| 10 | Báo cáo nghiên cứu | Tạo thống kê mô tả, tương quan và Cronbach’s Alpha cho các câu số được chọn; kèm tóm tắt làm sạch/ghép, nhận xét cơ bản và biểu đồ; tải báo cáo `.docx` hoặc Excel nhiều sheet. |
+| 9 | Trực quan hóa dữ liệu | Chọn biến định lượng để vẽ histogram có KDE, boxplot, heatmap Pearson/Spearman trên các cột người dùng chọn, biểu đồ cột hoặc tròn; tải ảnh PNG/SVG. |
+| 10 | Báo cáo nghiên cứu | Chọn biến cho thống kê/tương quan; tính Cronbach’s Alpha tùy chọn và có thể đảo điểm câu nghịch theo thang điểm khai báo; kèm tóm tắt làm sạch/ghép, nhận xét cơ bản, phương pháp xử lý và biểu đồ; tải báo cáo `.docx` hoặc Excel nhiều sheet. |
 
 Giao diện bố trí bằng `st.tabs` gồm 4 tab: «Tải lên & tổng quan»,
 «Làm sạch dữ liệu», «Trực quan hóa biểu đồ» và «Xuất báo cáo nghiên cứu».
@@ -90,9 +90,10 @@ Quy tắc đi kèm:
 
 ## 6. Kiến trúc phải giữ nguyên
 
-- Cấu trúc: `app.py` và `requirements.txt` ở thư mục gốc; `sakura_chart/` chứa xử lý dữ liệu; `scripts/` chứa script cài/chạy; `docs/` chứa tài liệu dự án và hướng dẫn người dùng; `tests/` chứa kiểm thử; `.streamlit/` chứa cấu hình giao diện.
+- Cấu trúc: `app.py` và `requirements.txt` ở thư mục gốc; `sakura_chart/` chứa xử lý dữ liệu; `scripts/` chỉ chứa script Windows `.bat`; `docs/` chứa tài liệu dự án và hướng dẫn người dùng; `tests/` chứa kiểm thử; `.streamlit/` chứa cấu hình giao diện.
 - Script Windows chính là `scripts/chay_ung_dung.bat`; script chỉ tạo môi trường ảo, cài thư viện từ `requirements.txt` và chạy `streamlit run app.py` sau khi chuyển về thư mục gốc.
 - Các hàm xử lý dữ liệu là hàm thuần: nhận file, bảng hoặc ánh xạ các trang tính; trả dữ liệu/bảng/file trong bộ nhớ, không gọi lệnh `st.*` bên trong.
+- Logic làm sạch thuần nằm trong `sakura_chart/cleaning.py`; `app.py` chỉ dựng giao diện và gọi các hàm xử lý.
 - Dữ liệu gốc của mọi trang tính giữ nguyên trong `st.session_state.df_raw` dạng ánh xạ tên trang tính sang DataFrame; mọi thao tác làm việc trên bản sao trong `df_clean` để luôn có thể làm lại từ đầu.
 - Dữ liệu ghép được tạo từ bản sao các trang người dùng chọn; không ghi đè các bảng nguồn. Kết quả ghép tạm nằm trong `st.session_state.merge_result`.
 - `sheet_names` giữ tên và thứ tự trang tính; `last_result` giữ số liệu tổng và số liệu riêng theo từng trang, gồm số phiếu bị loại theo từng nguyên nhân.
@@ -109,12 +110,14 @@ Quy tắc đi kèm:
 
 ## 7. Quy tắc nghiệp vụ
 
-- Mean và Median chỉ áp dụng cho cột số. Mode áp dụng được cho mọi cột. Với cột chữ khi người dùng chọn Mean hoặc Median, bỏ qua cột đó và thông báo cho người dùng.
+- Mean và Median chỉ áp dụng cho cột số. Mode áp dụng được cho mọi cột; giao diện mặc định chọn cột số, người dùng có thể chọn thêm cột chữ. Với cột chữ được chọn khi dùng Mean hoặc Median, bỏ qua cột đó và thông báo.
 - Xóa dòng: dùng `dropna()` trên toàn bảng (hoặc trên các cột người dùng chọn, nếu giao diện có cho chọn).
 - Mặc định chọn tất cả trang tính; người dùng có thể chọn một phần. Điền khuyết, sàng lọc và IQR chỉ chạy trên trang được chọn. Trang không chọn được giữ nguyên trong file tải xuống.
 - Ba quy tắc sàng lọc mặc định tắt và được bật/tắt riêng: (1) chọn cùng một đáp án cho ít nhất hai câu đã trả lời; ô trống bị bỏ qua; (2) chuỗi câu trả lời đầy đủ là một chu kỳ dài từ 2 trở lên, lặp liên tiếp ít nhất 3 lần theo thứ tự cột trong bảng; (3) ít nhất một cặp câu thuận/nghịch do người dùng chọn có cùng điểm từ 4 trở lên trên thang 1–5. Không tự suy đoán cột câu hỏi hoặc cặp câu đảo chiều.
 - Nếu một dòng khớp nhiều quy tắc, chỉ xóa dòng một lần; số liệu theo từng nguyên nhân có thể chồng lặp và phải được ghi chú rõ.
-- IQR: trong từng trang được chọn, tính Q1, Q3 riêng cho từng cột số; giữ giá trị trong khoảng [Q1 - k × IQR, Q3 + k × IQR]. Loại dòng nếu bất kỳ cột số nào trong trang nằm ngoài ngưỡng.
+- IQR: trong từng trang được chọn, chỉ tính trên các cột số người dùng chọn; giao diện mặc định chọn câu hỏi dạng số đã chọn. Tính Q1, Q3 riêng cho từng cột; giữ giá trị trong khoảng [Q1 - k × IQR, Q3 + k × IQR]. Loại dòng nếu bất kỳ cột được chọn nào nằm ngoài ngưỡng. Hiển thị số dòng dự kiến bị loại và cảnh báo nếu IQR bằng 0; không tự thay đổi cách tính.
+- Cronbach’s Alpha: chỉ tính trên các câu hỏi người dùng chọn. Câu nghịch chỉ được đảo điểm khi người dùng chọn câu đó và khai báo cận dưới/cận trên; công thức đảo là `min + max - điểm`. Cảnh báo khi Alpha âm; không tự suy đoán câu nghịch hoặc cận thang đo.
+- Thống kê mô tả và tương quan chỉ dùng các cột số người dùng chọn; biểu đồ tương quan cũng dùng đúng các cột đã chọn.
 - Ghép nhiều file chỉ trên các trang tính và cột mã định danh người dùng chọn. Từ chối cột mã có ô trống để tránh ghép nhầm các mã rỗng; với ID trùng, người dùng có thể tự chọn dòng giữ lại hoặc giữ dòng đầu/cuối.
 - Cột khóa có thể mang tên khác nhau giữa các file. Giữ tên khóa của file đầu tiên trong kết quả; các cột dữ liệu trùng tên được gắn hậu tố nguồn.
 - Chỉ tính mâu thuẫn khi từ hai nguồn có giá trị không trống khác nhau cho cùng mã và cùng trường; ô trống không được xem là mâu thuẫn. Nguồn chính do người dùng chọn; khi ưu tiên nguồn này, ô trống có thể lấy giá trị từ nguồn khác.
@@ -151,7 +154,7 @@ Không làm trước rồi báo sau.
 - [ ] Không có tính năng thuộc mục 4.
 - [ ] Hàm xử lý là hàm thuần; dữ liệu gốc của mọi trang tính không bị ghi đè.
 - [ ] Đọc và xuất tất cả trang tính; chỉ làm sạch trang được chọn, giữ nguyên trang không chọn, tên và thứ tự.
-- [ ] Chỉ dùng các cột câu hỏi/cặp thuận-nghịch người dùng đã chọn; từng quy tắc thiên lệch có thể bật/tắt riêng.
+- [ ] Chỉ dùng các cột câu hỏi/cặp thuận-nghịch người dùng đã chọn; từng quy tắc thiên lệch có thể bật/tắt riêng. Cột điền khuyết, lọc IQR, thống kê, tương quan và đảo điểm được người dùng chọn rõ ràng.
 - [ ] Có xử lý lỗi cho các trường hợp ở mục 8.
 - [ ] `requirements.txt` khớp với thư viện thực tế đang dùng.
 - [ ] Biểu đồ có tải PNG/SVG; báo cáo Word và Excel nhiều sheet bao gồm thống kê, tương quan, nhận xét, tóm tắt xử lý dữ liệu và biểu đồ.

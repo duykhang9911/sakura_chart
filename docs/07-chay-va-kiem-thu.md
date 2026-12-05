@@ -1,4 +1,4 @@
-Đọc file này để biết: cách chạy ứng dụng, mười hai ca kiểm thử và checklist bàn giao.
+Đọc file này để biết cách chạy ứng dụng, các ca kiểm thử hồi quy và checklist bàn giao.
 
 # Chạy ứng dụng
 
@@ -13,7 +13,7 @@ streamlit run app.py
 
 Sau đó mở `http://localhost:8501`.
 
-# Mười hai ca kiểm thử
+# Kịch bản kiểm thử hồi quy
 
 | # | Thao tác | Kết quả cần thấy |
 |---|---|---|
@@ -27,11 +27,21 @@ Sau đó mở `http://localhost:8501`.
 | 8 | Đang có kết quả, tải một file khác | Kết quả cũ bị xóa; file mới được tổng quan |
 | 9 | Chọn câu hỏi có đáp án như `2, 2, trống, 2`; bật đáp án đồng loạt | Phiếu bị đánh dấu; ô trống bị bỏ qua |
 | 10 | Chọn 9 câu trả lời `1,2,3` lặp đủ 3 chu kỳ; thử chuỗi không lặp | Chuỗi lặp bị đánh dấu đúng; chuỗi khác không bị loại |
-| 11 | Chọn cặp thuận/nghịch; thử `4/4`, `5/5`, `3/3` | Hai trường hợp điểm 4/5 bị đánh dấu; 3/3 không bị đánh dấu |
+| 11 | Chọn cặp thuận/nghịch; thử `1/1`, `4/4`, `5/5`, `3/3` | Chỉ hai trường hợp điểm 4/5 bị đánh dấu |
 | 12 | Bật đồng thời nhiều quy tắc và tạo phiếu khớp nhiều điều kiện | Dòng chỉ bị loại một lần; số liệu theo nguyên nhân được hiển thị và có thể chồng lặp |
+| 13 | Chọn cột câu hỏi IQR riêng, đồng thời có ID/tuổi số | Chỉ các cột IQR được chọn ảnh hưởng dòng bị loại |
+| 14 | Năm câu Likert, mỗi câu có 80% điểm 5 và IQR bằng 0 | Cảnh báo IQR bằng 0 và xem trước 132/200 dòng bị loại trước khi áp dụng |
+| 15 | Chọn Mode với cột số và cột chữ bị thiếu | Mặc định chỉ chọn cột số; cột chữ chỉ được điền khi người dùng chọn |
+| 16 | Điền Mean/Median vào cột dạng số nguyên có giá trị thiếu | Cảnh báo nếu giá trị điền có thể là số thập phân |
+| 17 | Tính Alpha cho 3 câu thuận, thêm câu nghịch chưa đảo rồi đảo với thang 1–5 | Alpha lần lượt xấp xỉ 0.916, -0.059 và 0.939 |
+| 18 | Chọn biến thống kê/tương quan có kèm ID và tuổi | Bảng/heatmap chỉ dùng biến đã chọn |
+| 19 | Tạo Word/Excel từ dữ liệu đã làm sạch hoặc ghép | Có phần phương pháp và cảnh báo nội dung tự động cần rà soát |
 
 ## Kết quả kiểm tra hiện tại
 
+- Đạt: `python -m unittest discover -s tests -v` chạy 22 kiểm thử; gồm unit test
+  thuần cho `sakura_chart/cleaning.py`, AppTest cho lựa chọn cột, preview IQR,
+  cảnh báo IQR bằng 0/Mean thập phân, đảo điểm Alpha, chọn biến và xuất báo cáo.
 - Đạt: đọc workbook `.xlsx` nhiều trang, giữ đúng thứ tự và trang rỗng; điền Mean
   độc lập theo từng trang được chọn; giữ nguyên trang không chọn; kiểm tra giao diện IQR
   riêng từng trang; giữ nguyên dữ liệu gốc; xử lý bốn lựa chọn; kiểm tra hệ số
@@ -40,22 +50,26 @@ Sau đó mở `http://localhost:8501`.
 - Đạt: kiểm tra đáp án đồng loạt có ô trống, chuỗi lặp đủ ba chu kỳ, cặp thuận/nghịch
   cùng điểm cao, dòng khớp nhiều quy tắc chỉ bị xóa một lần; AppTest xác nhận chọn
   trang, giữ nguyên trang không chọn, xuất đúng thứ tự và xóa kết quả cũ khi đổi lựa chọn.
-- Đã xác nhận `.xls` được chuyển qua bộ đọc `xlrd` cho từng trang bằng kiểm tra
-  có giả lập. Chưa có file `.xls` mẫu trong môi trường để xác nhận đọc workbook
-  `.xls` thật; cần chạy lại ca 5 khi có file mẫu.
+- Chưa xác minh đọc một workbook `.xls` thật. Không có file mẫu, `xlwt` hoặc
+  Excel/LibreOffice trong môi trường để tạo file thử; kiểm tra bộ đọc `xlrd`
+  bằng giả lập không thay thế được phép thử trên file thật.
 
 # Checklist hoàn thành
 
 - [x] Đủ bảy tài liệu từ `01-boi-canh.md` đến `07-chay-va-kiem-thu.md`.
-- [x] Các script được gom trong `scripts/`, hướng dẫn người dùng trong `docs/guides/`, mã xử lý trong `sakura_chart/`.
+- [x] `scripts/` chỉ chứa script Windows `.bat`; mã làm sạch thuần nằm trong
+  `sakura_chart/cleaning.py`; hướng dẫn ở `docs/guides/`.
 - [x] `app.py` chạy bằng `streamlit run app.py`.
 - [x] Thư viện sử dụng được khai báo/pin trong `requirements.txt` và nằm trong stack đã được duyệt.
 - [x] `df_raw` không bị ghi đè; file mới xóa kết quả cũ.
 - [x] Đọc và xuất tất cả trang tính; chỉ làm sạch trang được chọn, giữ nguyên trang khác.
-- [x] Sàng lọc ba kiểu trả lời đã thống nhất và chọn trang/cột thủ công.
+- [x] Sàng lọc ba kiểu trả lời đã thống nhất; chọn trang/cột xử lý, IQR và biến
+  thống kê/tương quan.
+- [x] Có cảnh báo/preview IQR, cảnh báo điền thập phân, đảo điểm Cronbach và
+  phương pháp xử lý trong báo cáo.
 - [x] Giao diện và thông báo đều bằng tiếng Việt dễ hiểu.
 - [x] Biểu đồ tải được PNG/SVG; báo cáo có Word và Excel nhiều sheet kèm số liệu, nhận xét và hình minh họa.
-- [ ] Đã chạy đủ mười hai ca kiểm thử, gồm đọc một workbook `.xls` thật.
+- [x] 22 kiểm thử tự động đạt; [ ] chưa chạy được ca đọc workbook `.xls` thật.
 
 ## Kiểm thử ghép dữ liệu
 
@@ -70,7 +84,9 @@ xử lý mâu thuẫn và không sửa bảng nguồn.
 
 ## Kiểm thử biểu đồ và báo cáo
 
-- `tests/test_research_reporting.py` kiểm tra thống kê, tương quan, Cronbach’s
-  Alpha, ảnh PNG/SVG và nội dung Word/Excel nhiều sheet có biểu đồ.
-- `tests/test_app_research.py` kiểm tra bốn tab, tạo báo cáo từ dữ liệu phiên và
-  hai nút tải báo cáo.
+- `tests/test_cleaning.py` kiểm tra hàm làm sạch thuần, lựa chọn cột, IQR bằng 0
+  và khả năng tái hiện 132/200 dòng bị loại.
+- `tests/test_research_reporting.py` kiểm tra thống kê/tương quan có chọn cột,
+  ba kết quả Alpha, ảnh PNG/SVG và nội dung Word/Excel.
+- `tests/test_app_cleaning.py` và `tests/test_app_research.py` kiểm tra các luồng
+  AppTest gồm chọn cột, preview, cảnh báo, đảo điểm và tải báo cáo.

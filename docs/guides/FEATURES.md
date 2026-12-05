@@ -31,10 +31,10 @@ từng trang được chọn.
   nhiều quy tắc chỉ bị loại một lần.
 
 - **Mean / Median:** điền giá trị cho cột số; bỏ qua và nêu tên cột chữ.
-- **Mode:** điền giá trị xuất hiện nhiều nhất trên cả cột số và cột chữ.
+- **Mode:** mặc định điền cột số; người dùng có thể chọn thêm cột chữ.
 - **Xóa dòng:** loại dòng có ít nhất một ô khuyết thiếu.
-- **IQR:** lọc theo `Q1 - k × IQR` đến `Q3 + k × IQR` riêng cho từng cột số
-  trong từng trang; hệ số mặc định `k = 1.5`.
+- **IQR:** chọn cột số riêng theo trang (mặc định là câu hỏi số đã chọn), xem
+  trước số dòng bị loại và cảnh báo khi IQR bằng 0; hệ số mặc định `k = 1.5`.
 - Báo số dòng trước/sau, tổng dòng bị loại, tỉ lệ giữ lại, số phiếu bị lọc,
   dòng thiếu dữ liệu đã xóa, dòng ngoại lai đã xóa và ô trống đã điền; có tổng
   file lẫn chi tiết từng trang.
@@ -52,6 +52,13 @@ từng trang được chọn.
 
 - Tạo thống kê mô tả, ma trận tương quan, Cronbach’s Alpha tùy chọn, tóm tắt
   làm sạch/ghép và nhận xét tự động cơ bản.
+- Chọn biến số dùng trong thống kê/tương quan; có thể đảo điểm các câu nghịch
+  đã chọn bằng cận thang đo khai báo. Alpha âm được cảnh báo.
+- Báo cáo Word/Excel nêu phương pháp xử lý dữ liệu; nội dung tự động cần nhà
+  nghiên cứu kiểm tra và chỉnh sửa.
+
+Giới hạn phương pháp: quy tắc cặp thuận/nghịch chỉ đánh dấu cùng điểm 4 hoặc 5
+trên thang 1–5; ví dụ 1/1 không bị đánh dấu.
 - Xuất Word hoặc Excel nhiều sheet; báo cáo có các biểu đồ minh họa phù hợp.
 - Tệp báo cáo được tạo trong bộ nhớ và tải trực tiếp từ giao diện.
 

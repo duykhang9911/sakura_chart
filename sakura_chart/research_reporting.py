@@ -32,47 +32,77 @@ def _validate_dataframe(dataframe):
         raise ValueError("Tên cột bị lặp; hãy sửa tiêu đề cột trước khi phân tích.")
 
 
-def get_numeric_columns(dataframe):
-    """Trả các cột định lượng, không bao gồm cột đúng/sai."""
+def _selected_columns(dataframe, columns):
+    if columns is None:
+        return list(dataframe.columns)
+    if isinstance(columns, (str, bytes)):
+        raise ValueError("Danh sách biến cần là một tập hợp tên cột.")
+
+    selected = list(columns)
+    if len(set(selected)) != len(selected):
+        raise ValueError("Danh sách biến không được chứa tên cột bị lặp.")
+    if any(column not in dataframe.columns for column in selected):
+        raise ValueError("Có biến được chọn không tồn tại trong dữ liệu.")
+    non_numeric = [
+        column
+        for column in selected
+        if not pd.api.types.is_numeric_dtype(dataframe[column].dtype)
+        or pd.api.types.is_bool_dtype(dataframe[column].dtype)
+    ]
+    if non_numeric:
+        raise ValueError("Thống kê và tương quan chỉ áp dụng cho biến dạng số.")
+    return selected
+
+
+def get_numeric_columns(dataframe, columns=None):
+    """Trả các cột định lượng được chọn, không bao gồm cột đúng/sai."""
     _validate_dataframe(dataframe)
+    selected_columns = _selected_columns(dataframe, columns)
     return [
         column
-        for column in dataframe.select_dtypes(include=[np.number]).columns
+        for column in selected_columns
         if not pd.api.types.is_bool_dtype(dataframe[column].dtype)
+        and pd.api.types.is_numeric_dtype(dataframe[column].dtype)
     ]
 
 
-def descriptive_statistics(dataframe):
+def descriptive_statistics(dataframe, columns=None):
     """Tính số quan sát, trung bình, độ lệch chuẩn, nhỏ nhất và lớn nhất."""
-    columns = get_numeric_columns(dataframe)
-    if not columns:
+    numeric_columns = get_numeric_columns(dataframe, columns)
+    if not numeric_columns:
         return pd.DataFrame(columns=["Biến"] + list(_STATISTIC_LABELS.values()))
 
-    statistics = dataframe[columns].describe().T
+    statistics = dataframe[numeric_columns].describe().T
     statistics = statistics.reindex(columns=list(_STATISTIC_LABELS))
     statistics = statistics.rename(columns=_STATISTIC_LABELS)
     statistics.index.name = "Biến"
     return statistics.reset_index()
 
 
-def correlation_matrix(dataframe, method="pearson"):
+def correlation_matrix(dataframe, method="pearson", columns=None):
     """Tính ma trận tương quan Pearson hoặc Spearman cho các cột định lượng."""
     _validate_dataframe(dataframe)
     if method not in ("pearson", "spearman"):
         raise ValueError("Phương pháp tương quan phải là Pearson hoặc Spearman.")
 
-    columns = get_numeric_columns(dataframe)
-    if len(columns) < 2:
+    numeric_columns = get_numeric_columns(dataframe, columns)
+    if len(numeric_columns) < 2:
         raise ValueError("Cần ít nhất hai biến định lượng để tính tương quan.")
 
-    matrix = dataframe[columns].corr(method=method)
+    matrix = dataframe[numeric_columns].corr(method=method)
     matrix = matrix.dropna(axis=0, how="all").dropna(axis=1, how="all")
     if matrix.shape[0] < 2 or matrix.shape[1] < 2:
         raise ValueError("Không đủ dữ liệu hợp lệ để tính ma trận tương quan.")
     return matrix
 
 
-def cronbach_alpha(dataframe, item_columns):
+def cronbach_alpha(
+    dataframe,
+    item_columns,
+    reverse_items=(),
+    scale_min=None,
+    scale_max=None,
+):
     """Tính Cronbach's Alpha trên các câu hỏi số có dữ liệu đầy đủ."""
     _validate_dataframe(dataframe)
     item_columns = list(item_columns)
@@ -87,10 +117,42 @@ def cronbach_alpha(dataframe, item_columns):
     ):
         raise ValueError("Cronbach’s Alpha chỉ áp dụng cho các câu hỏi dạng số.")
 
+    reverse_items = list(reverse_items)
+    if len(set(reverse_items)) != len(reverse_items):
+        raise ValueError("Câu hỏi đảo điểm không được chọn lặp lại.")
+    if any(column not in item_columns for column in reverse_items):
+        raise ValueError("Câu hỏi đảo điểm phải nằm trong danh sách câu hỏi Alpha.")
+    if reverse_items and (scale_min is None or scale_max is None):
+        raise ValueError("Cần khai báo cận thang điểm để đảo câu hỏi nghịch.")
+    if (scale_min is None) != (scale_max is None):
+        raise ValueError("Cần khai báo đồng thời cận dưới và cận trên.")
+
+    if scale_min is not None and scale_max is not None:
+        try:
+            scale_min = float(scale_min)
+            scale_max = float(scale_max)
+        except (TypeError, ValueError) as error:
+            raise ValueError("Cận thang điểm phải là số hữu hạn.") from error
+        if (
+            not np.isfinite(scale_min)
+            or not np.isfinite(scale_max)
+            or scale_min >= scale_max
+        ):
+            raise ValueError("Cận thang điểm phải hữu hạn và cận dưới nhỏ hơn cận trên.")
+
     complete_answers = dataframe[item_columns].dropna()
     if len(complete_answers) < 2:
         raise ValueError(
             "Cần ít nhất hai phiếu có câu trả lời đầy đủ cho các câu đã chọn."
+        )
+    complete_answers = complete_answers.copy()
+    for column in reverse_items:
+        if not dataframe[column].dropna().between(scale_min, scale_max).all():
+            raise ValueError(
+                f"Câu “{column}” có điểm ngoài cận thang đã khai báo."
+            )
+        complete_answers[column] = (
+            scale_min + scale_max - complete_answers[column]
         )
 
     item_variances = complete_answers.var(axis=0, ddof=1)
@@ -108,6 +170,9 @@ def cronbach_alpha(dataframe, item_columns):
         "alpha": float(alpha),
         "item_count": item_count,
         "sample_count": len(complete_answers),
+        "reverse_items": reverse_items,
+        "scale_min": scale_min if reverse_items else None,
+        "scale_max": scale_max if reverse_items else None,
     }
 
 
@@ -140,9 +205,9 @@ def create_distribution_figure(dataframe, column):
     return figure
 
 
-def create_correlation_figure(dataframe, method="pearson"):
+def create_correlation_figure(dataframe, method="pearson", columns=None):
     """Vẽ heatmap có ghi chú cho ma trận tương quan."""
-    matrix = correlation_matrix(dataframe, method)
+    matrix = correlation_matrix(dataframe, method, columns=columns)
     size = min(max(6, len(matrix.columns) * 0.8), 18)
     figure, axis = plt.subplots(figsize=(size, size * 0.8), constrained_layout=True)
     sns.heatmap(
@@ -247,7 +312,9 @@ def _report_comments(dataframe, descriptive, pearson, alpha_result):
 
     if alpha_result is not None:
         alpha = alpha_result["alpha"]
-        if alpha >= 0.9:
+        if alpha < 0:
+            interpretation = "âm"
+        elif alpha >= 0.9:
             interpretation = "rất cao"
         elif alpha >= 0.8:
             interpretation = "tốt"
@@ -263,6 +330,12 @@ def _report_comments(dataframe, descriptive, pearson, alpha_result):
             f"{alpha_result['sample_count']} phiếu đầy đủ. Đây là nhận xét "
             "tham khảo; cần xem xét mục tiêu và bối cảnh nghiên cứu."
         )
+        if alpha < 0:
+            comments.append(
+                "Alpha âm có thể cho thấy câu hỏi nghịch chưa được đảo điểm "
+                "hoặc các mục đo không cùng chiều; cần kiểm tra dữ liệu và "
+                "cấu trúc thang đo."
+            )
     return comments
 
 
@@ -279,7 +352,38 @@ def _summary_table(dataframe, metadata):
         rows.append((label, value))
     for label, value in metadata.get("merge_summary", {}).items():
         rows.append((label, value))
+    for line in _methodology_lines(metadata):
+        rows.append(("Phương pháp xử lý", line))
     return pd.DataFrame(rows, columns=["Thông tin", "Giá trị"])
+
+
+def _methodology_lines(metadata):
+    methodology = metadata.get("methodology", [])
+    if isinstance(methodology, str):
+        return [methodology] if methodology else []
+    return [str(line) for line in methodology]
+
+
+def _alpha_summary(alpha_result):
+    reverse_items = alpha_result.get("reverse_items", [])
+    scale_min = alpha_result.get("scale_min")
+    scale_max = alpha_result.get("scale_max")
+    return pd.DataFrame(
+        [
+            {
+                "Cronbach’s Alpha": alpha_result["alpha"],
+                "Số câu hỏi": alpha_result["item_count"],
+                "Số phiếu đầy đủ": alpha_result["sample_count"],
+                "Câu nghịch đã đảo": ", ".join(map(str, reverse_items)) or "Không",
+                "Thang điểm đảo": (
+                    f"{_format_table_value(scale_min)}–"
+                    f"{_format_table_value(scale_max)}"
+                    if reverse_items
+                    else "—"
+                ),
+            }
+        ]
+    )
 
 
 def _format_table_value(value):
@@ -296,6 +400,7 @@ def build_research_reports(
     metadata=None,
     alpha_result=None,
     figures=None,
+    columns=None,
 ):
     """Tạo báo cáo Word và Excel nhiều trang tính, kèm các biểu đồ đã chọn."""
     _validate_dataframe(dataframe)
@@ -304,11 +409,15 @@ def build_research_reports(
     metadata = metadata or {}
     figures = figures or {}
 
-    descriptive = descriptive_statistics(dataframe)
+    descriptive = descriptive_statistics(dataframe, columns=columns)
     correlation_results = {}
     for method in ("pearson", "spearman"):
         try:
-            correlation_results[method] = correlation_matrix(dataframe, method)
+            correlation_results[method] = correlation_matrix(
+                dataframe,
+                method,
+                columns=columns,
+            )
         except ValueError:
             correlation_results[method] = None
 
@@ -319,6 +428,7 @@ def build_research_reports(
         alpha_result,
     )
     summary = _summary_table(dataframe, metadata)
+    methodology = _methodology_lines(metadata)
 
     document = Document()
     normal_style = document.styles["Normal"]
@@ -329,6 +439,19 @@ def build_research_reports(
     document.add_paragraph("Báo cáo tự động từ dữ liệu khảo sát đã chọn.")
     document.add_heading("Tóm tắt dữ liệu", level=1)
     _add_word_table(document, summary)
+    document.add_heading("Phương pháp xử lý dữ liệu", level=1)
+    if methodology:
+        for line in methodology:
+            document.add_paragraph(line, style="List Bullet")
+    else:
+        document.add_paragraph(
+            "Không có thông tin thao tác làm sạch hoặc ghép dữ liệu cho nguồn này."
+        )
+    document.add_paragraph(
+        "Nội dung phương pháp được tạo tự động, cần người nghiên cứu kiểm tra "
+        "và chỉnh sửa.",
+        style="Caption",
+    )
     document.add_heading("Nhận xét tự động", level=1)
     for comment in comments:
         document.add_paragraph(comment, style="List Bullet")
@@ -356,15 +479,7 @@ def build_research_reports(
             "Chưa chọn hoặc không tính Cronbach’s Alpha cho thang đo."
         )
     else:
-        alpha_table = pd.DataFrame(
-            [
-                {
-                    "Cronbach’s Alpha": alpha_result["alpha"],
-                    "Số câu hỏi": alpha_result["item_count"],
-                    "Số phiếu đầy đủ": alpha_result["sample_count"],
-                }
-            ]
-        )
+        alpha_table = _alpha_summary(alpha_result)
         _add_word_table(document, alpha_table)
 
     if figures:
@@ -380,6 +495,11 @@ def build_research_reports(
     excel_output = BytesIO()
     with pd.ExcelWriter(excel_output, engine="openpyxl") as writer:
         summary.to_excel(writer, index=False, sheet_name="Tom_tat")
+        pd.DataFrame(
+            {"Phương pháp xử lý": methodology}
+            if methodology
+            else {"Phương pháp xử lý": ["Không có thông tin thao tác làm sạch hoặc ghép dữ liệu."]}
+        ).to_excel(writer, index=False, sheet_name="Phuong_phap")
         descriptive.to_excel(writer, index=False, sheet_name="Thong_ke_mo_ta")
         for method, matrix in correlation_results.items():
             if matrix is not None:
@@ -388,15 +508,11 @@ def build_research_reports(
                     sheet_name=f"Tuong_quan_{method.capitalize()}",
                 )
         if alpha_result is not None:
-            pd.DataFrame(
-                [
-                    {
-                        "Cronbach’s Alpha": alpha_result["alpha"],
-                        "Số câu hỏi": alpha_result["item_count"],
-                        "Số phiếu đầy đủ": alpha_result["sample_count"],
-                    }
-                ]
-            ).to_excel(writer, index=False, sheet_name="Cronbach_Alpha")
+            _alpha_summary(alpha_result).to_excel(
+                writer,
+                index=False,
+                sheet_name="Cronbach_Alpha",
+            )
         pd.DataFrame({"Nhận xét": comments}).to_excel(
             writer, index=False, sheet_name="Nhan_xet"
         )

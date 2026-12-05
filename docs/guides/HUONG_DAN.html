@@ -63,7 +63,8 @@
     <li><strong>Chuỗi lặp:</strong> đánh dấu phiếu nếu toàn bộ câu đã chọn đều có trả lời
       và một mẫu dài từ hai câu lặp liên tiếp ít nhất ba lần.</li>
     <li><strong>Câu thuận/nghịch:</strong> tự chọn các cặp câu tương ứng. Trên thang 1–5,
-      nếu một cặp có cùng điểm 4 hoặc 5 thì phiếu được đánh dấu.</li>
+      nếu một cặp có cùng điểm 4 hoặc 5 thì phiếu được đánh dấu. Điểm 1/1, 2/2
+      hoặc 3/3 không bị đánh dấu theo giới hạn hiện tại.</li>
   </ul>
   <p>Sàng lọc chạy trước khi điền ô trống và lọc IQR. Nếu một phiếu khớp nhiều quy tắc,
     chỉ xóa một lần; số lượt theo nguyên nhân có thể chồng lặp. Các quy tắc mặc định
@@ -75,18 +76,23 @@
     <li><strong>Mean:</strong> điền số trung bình của cột; chỉ dùng cho cột số.</li>
     <li><strong>Median:</strong> điền số ở giữa khi xếp các số từ nhỏ đến lớn;
       chỉ dùng cho cột số.</li>
-    <li><strong>Mode:</strong> điền giá trị xuất hiện nhiều nhất; dùng được cho
-      cả cột chữ và cột số.</li>
+    <li><strong>Mode:</strong> điền giá trị xuất hiện nhiều nhất; mặc định chọn
+      cột số, có thể chọn thêm cột chữ.</li>
     <li><strong>Xóa dòng:</strong> bỏ các dòng có ít nhất một ô trống.</li>
   </ul>
   <p>Cùng lựa chọn áp dụng cho các trang đã chọn, nhưng mỗi trang được xử lý riêng.
     Cột chữ sẽ được giữ nguyên nếu chọn Mean hoặc Median; ứng dụng sẽ nêu tên
-    trang và cột bị bỏ qua. Cột trống hoàn toàn cũng được báo để thầy/cô dễ nhận biết.</p>
+    trang và cột bị bỏ qua. Cột trống hoàn toàn cũng được báo. Chọn cột xử lý
+    riêng cho từng trang; Mean/Median cảnh báo nếu có thể tạo số thập phân trên
+    thang điểm nguyên.</p>
 
   <h2>6. Lọc giá trị bất thường và tải kết quả</h2>
   <p>Có thể tích <strong>Loại giá trị bất thường (IQR)</strong> và chọn hệ số
     <code>k</code> từ 0.5 đến 5 (mặc định 1.5). Giá trị nhỏ hơn thường loại
-    nhiều dòng hơn. Ngưỡng được tính riêng trong từng trang. Bấm
+    nhiều dòng hơn. Chọn cột số riêng theo trang; mặc định là câu hỏi số đã
+    chọn. Bấm <strong>Xem trước số dòng IQR sẽ loại</strong> để xem số dòng
+    dự kiến trước khi áp dụng. IQR bằng 0 được cảnh báo; ứng dụng không tự đổi
+    thuật toán. Ngưỡng được tính riêng trong từng trang. Bấm
     <strong>Làm sạch dữ liệu</strong> để xem tổng số dòng trước/sau, dòng bị loại,
     tỉ lệ giữ lại, lý do loại và ô đã điền.</p>
   <p>Bấm <strong>Tải file Excel đã làm sạch</strong> để lưu kết quả về máy. Có thể
@@ -95,6 +101,18 @@
     File tải về giữ đủ trang tính theo tên và thứ tự ban đầu. Chọn file khác sẽ
     xóa kết quả cũ và bắt đầu lại từ dữ liệu mới. Nội dung bảng được giữ theo
     kết quả; định dạng ô, biểu đồ và công thức của file gốc không được giữ lại.</p>
+
+  <h2>7. Trực quan hóa biểu đồ và báo cáo</h2>
+  <p>Trong tab <strong>Trực quan hóa biểu đồ</strong>, chọn nguồn dữ liệu và
+    trang tính. Với heatmap, chọn biến số đưa vào tương quan; bỏ mã định danh,
+    tuổi hoặc cột không thuộc nội dung phân tích nếu không muốn đưa vào. Có thể
+    tải ảnh PNG hoặc SVG.</p>
+  <p>Trong tab <strong>Xuất báo cáo nghiên cứu</strong>, chọn biến cho thống kê
+    mô tả/tương quan và các câu hỏi thuộc cùng thang đo để tính Cronbach’s Alpha.
+    Câu nghịch có thể được đảo bằng công thức <code>min + max - điểm</code> sau
+    khi khai báo cận dưới/cận trên. Cặp đã chọn ở tab làm sạch chỉ được gợi ý;
+    hãy xác nhận trước khi tính. Báo cáo Word/Excel ghi phương pháp làm sạch/ghép
+    đã được lưu; nội dung tự động cần người nghiên cứu kiểm tra và chỉnh sửa.</p>
 
   <p class="note"><strong>Lưu ý:</strong> Chỉ chọn file Excel hợp lệ. Nếu file
     không đọc được, hãy kiểm tra lại định dạng và nội dung rồi tải lên lần nữa.</p>

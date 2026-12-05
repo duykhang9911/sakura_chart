@@ -66,6 +66,7 @@ tuổi hoặc cột thông tin khác. Có thể bật riêng từng quy tắc:
   lặp một mẫu ít nhất ba lần liên tiếp, theo thứ tự cột trong bảng.
 - **Câu thuận/nghịch:** chọn từng cặp câu tương ứng. Với thang điểm 1–5, nếu
   hai câu trong ít nhất một cặp cùng được chấm 4 hoặc 5, phiếu bị đánh dấu.
+  Điểm 1/1, 2/2 hoặc 3/3 không bị đánh dấu theo giới hạn quy tắc hiện tại.
 
 Các quy tắc này chạy trên dữ liệu gốc trước khi điền ô trống và lọc IQR. Nếu
 một phiếu khớp nhiều quy tắc, phiếu chỉ bị xóa một lần; số liệu từng nguyên nhân
@@ -78,19 +79,24 @@ Trong tab **Làm sạch dữ liệu**, chọn một cách xử lý ô trống:
 
 - **Mean:** điền số trung bình của cột; chỉ dùng cho cột số.
 - **Median:** điền số ở giữa khi xếp từ nhỏ đến lớn; chỉ dùng cho cột số.
-- **Mode:** điền giá trị xuất hiện nhiều nhất; dùng được cho cột chữ và cột số.
+- **Mode:** điền giá trị xuất hiện nhiều nhất; mặc định chọn cột số, có thể
+  chọn thêm cột chữ.
 - **Xóa dòng:** bỏ các dòng có ít nhất một ô trống.
 
 Cùng lựa chọn áp dụng cho các trang đã chọn, nhưng các con số dùng để điền được
 tính riêng trong từng trang. Cột chữ bị bỏ qua khi chọn Mean/Median; ứng dụng
 sẽ nêu tên cột và trang tính. Cột trống hoàn toàn cũng được thông báo.
+Chọn các cột xử lý ô trống riêng cho từng trang. Mean/Median có thể tạo điểm
+thập phân trên thang số nguyên; ứng dụng cảnh báo tên cột để thầy/cô kiểm tra.
 
 ## Lọc và tải kết quả
 
 Có thể tích **Loại giá trị bất thường (IQR)** và chọn hệ số `k` từ 0.5 đến 5
-(mặc định 1.5). Việc lọc được tính riêng trong từng trang, cho mọi cột số của
-trang đó. Cùng một hệ số áp dụng cho cả file; `k` nhỏ hơn thường lọc nhiều
-dòng hơn.
+(mặc định 1.5). Chọn các cột số IQR riêng cho từng trang; mặc định là câu hỏi
+dạng số đã chọn ở phần sàng lọc. Bấm **Xem trước số dòng IQR sẽ loại** để xem
+số dòng dự kiến bị loại trước khi áp dụng. Cột có IQR bằng 0 được cảnh báo vì
+các giá trị khác ngưỡng có thể bị loại; ứng dụng không tự đổi thuật toán.
+Cùng một hệ số áp dụng cho cả file; `k` nhỏ hơn thường lọc nhiều dòng hơn.
 
 Bấm **Làm sạch dữ liệu** để xem tổng số dòng trước/sau, tổng dòng bị loại, tỉ lệ
 giữ lại, số phiếu bị lọc, dòng thiếu dữ liệu đã xóa, số dòng ngoại lai đã xóa,
@@ -105,4 +111,23 @@ dòng thiếu dữ liệu hoặc IQR; dữ liệu không bị mất khỏi bản
 File tải về giữ dữ liệu dạng bảng; định dạng ô, biểu đồ hoặc công thức của file
 gốc không được giữ lại. Chọn file khác sẽ xóa kết quả cũ và bắt đầu lại. File
 gốc luôn được giữ nguyên.
+
+## Trực quan hóa biểu đồ
+
+Trong tab **Trực quan hóa biểu đồ**, chọn nguồn dữ liệu, trang tính và biến số
+để xem phân phối hoặc biểu đồ nhân khẩu học. Với heatmap, chọn các biến đưa vào
+tương quan; bỏ mã định danh, tuổi hoặc cột không thuộc nội dung phân tích nếu
+không muốn đưa vào. Tải biểu đồ bằng nút PNG hoặc SVG.
+
+## Xuất báo cáo nghiên cứu
+
+Trong tab **Xuất báo cáo nghiên cứu**, chọn nguồn/trang và các biến dùng trong
+thống kê mô tả, tương quan. Chọn thêm các câu hỏi thuộc cùng thang đo để tính
+Cronbach’s Alpha. Nếu có câu nghịch, xác nhận câu cần đảo và nhập cận dưới/cận
+trên của thang điểm; ứng dụng dùng công thức `min + max - điểm`. Cặp thuận/nghịch
+đã chọn ở tab làm sạch được gợi ý nhưng không tự áp dụng nếu chưa xác nhận.
+
+Báo cáo Word/Excel gồm tóm tắt dữ liệu, phương pháp xử lý đã ghi nhận, bảng số
+liệu, nhận xét cơ bản và biểu đồ minh họa. Phần phương pháp được tạo tự động;
+hãy kiểm tra và chỉnh sửa trước khi đưa vào nghiên cứu.
 

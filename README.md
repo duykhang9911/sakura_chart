@@ -33,19 +33,20 @@ Open `http://localhost:8501`. The interface is in Vietnamese. See
    merge multiple Excel files, manually review duplicate IDs, resolve conflicting
    values, view merge statistics, download the merged workbook, or download a
    source workbook with rows omitted from the result highlighted in red.
-2. **Làm sạch dữ liệu** — choose a missing-value method and optional IQR filter;
-   calculations run independently per worksheet. View retention/removal metrics,
-   download the cleaned workbook, or download the original workbook with removed
-   rows highlighted in red.
+2. **Làm sạch dữ liệu** — choose columns for missing-value handling and optional
+   IQR filtering; Mode defaults to numeric columns, and IQR defaults to selected
+   numeric survey questions. Preview IQR removals and zero-IQR warnings before
+   applying. Calculations run independently per worksheet.
 
 The cleaning tab optionally screens full straight-lining, repeated response
 patterns, and high matching answers in user-defined positive/reverse item pairs.
 Screening runs before missing-value filling and IQR filtering.
 3. **Trực quan hóa biểu đồ** — create distribution, correlation, and demographic
-   plots from selected original, cleaned, or merged data; download PNG/SVG.
+   plots from selected original, cleaned, or merged data. Select the variables
+   used in correlation heatmaps and download PNG/SVG.
 4. **Xuất báo cáo nghiên cứu** — create a Vietnamese Word report or multi-sheet
-   Excel workbook with descriptive statistics, correlation matrices, optional
-   Cronbach's Alpha, processing summaries, comments, and illustrative charts.
+   Excel workbook with selected descriptive/correlation variables, optional
+   Cronbach's Alpha and reverse scoring, processing methods, comments, and charts.
 
 Original worksheet data stays unchanged in Streamlit session memory. Merging and
 cleaning operate on copies. No database or external data service is used.
@@ -53,7 +54,7 @@ cleaning operate on copies. No database or external data service is used.
 ## Project layout
 
 - `app.py` — Streamlit entry point.
-- `sakura_chart/` — data-processing package.
-- `scripts/` — Windows and shell setup/launch scripts.
+- `sakura_chart/` — data-processing package, including pure cleaning helpers.
+- `scripts/` — Windows `.bat` setup/launch scripts.
 - `docs/` — project documentation and user guides under `docs/guides/`.
 - `tests/` — unit tests.
